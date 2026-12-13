@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Sổ tay Chuẩn Bị Bài</title>
+<style>
+:root{--ink:#243330;--mute:#6f7f7b;--bg:#f4f7f6;--card:#fff;--line:#e0e8e6;--main:#3f7d6e;--soft:#e7f1ee;--am:#d9844f;--pm:#4f7fb5;--warn:#c0564b}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:calc(16px + env(safe-area-inset-top,0px)) 14px calc(48px + env(safe-area-inset-bottom,0px))}
+.wrap{max-width:720px;margin:0 auto}
+h1{font-size:24px;margin:4px 0 16px;text-align:center}
+button,input,textarea{font:inherit;color:inherit}
+button{min-height:42px;padding:8px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:active{opacity:.7}
+button:focus-visible,input:focus,textarea:focus{outline:2px solid var(--main);outline-offset:1px}
+button:disabled{opacity:.35;cursor:not-allowed}
+.day-row{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:12px}
+.day-btn{padding:8px 2px;font-weight:600}
+.subject-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px}
+.subject-btn{font-size:14px;padding:8px 6px}
+.day-btn.active,.subject-btn.active,button.primary{background:var(--main);border-color:var(--main);color:#fff}
+.panel,.session-block,.preview-wrap{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.panel{margin-top:12px}
+.panel h3{margin:0 0 10px;font-size:17px}
+.field-row{margin-bottom:12px}
+.field-row label,.zalo-link label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
+.pill-row,.panel-actions,.copy-actions{display:flex;flex-wrap:wrap;gap:6px}
+.pill.active-morning{background:var(--am);border-color:var(--am);color:#fff}
+.pill.active-afternoon{background:var(--pm);border-color:var(--pm);color:#fff}
+.pill.tiet-active,.pill.tag-active{background:var(--main);border-color:var(--main);color:#fff}
+textarea,input{width:100%;font-size:16px;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+textarea{resize:vertical;margin-bottom:6px}
+button.ghost{color:var(--warn)}
+.clear-row{display:flex;justify-content:flex-end;margin-top:14px}
+.section-title{font-size:13px;font-weight:700;color:var(--mute);margin:16px 4px 6px}
+.session-block{padding:4px 14px}
+.entry-card{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.entry-card:last-child{border-bottom:0}
+.entry-card .meta{display:none}
+.entry-card .title{font-weight:600;overflow-wrap:anywhere}
+.entry-card .tags-line{font-size:13px;color:var(--am);font-weight:600}
+.entry-card ul{margin:4px 0 0;padding-left:18px;font-size:14px}
+.entry-card .actions{display:flex;gap:6px;flex-shrink:0}
+.entry-card .actions button{font-size:13px;min-height:36px;padding:4px 12px}
+.entry-card .actions .del{color:var(--warn)}
+.empty-note{color:var(--mute);font-size:14px}
+.preview-wrap{margin-top:20px}
+.tkb-bar{text-align:center;margin-bottom:12px}
+.tkb-bar p{margin:0 0 8px;font-size:13px;color:var(--mute)}
+#tkbEditor{text-align:left}
+#tkbText{font:16px/1.5 ui-monospace,Menlo,Consolas,monospace}
+#tkbMsg{white-space:pre-line;color:var(--warn)}
+.copy-bar h2{font-size:17px;margin:0 0 8px}
+.copy-actions{margin-bottom:10px}
+.copy-actions button{flex:1 1 150px;font-weight:600}
+#copyBtn{background:var(--soft);border-color:var(--soft)}
+#zaloBtn{background:#0068ff;border-color:#0068ff;color:#fff}
+.zalo-link{margin-bottom:10px}
+.zalo-link p{margin:6px 0 0;font-size:13px;color:var(--warn)}
+.zalo-link p:empty{display:none}
+.preview-box{background:var(--bg);border-radius:12px;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.6 ui-monospace,Menlo,Consolas,monospace;max-height:420px;overflow-y:auto}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="masthead">
+    <h1>Chuẩn Bị Bài</h1>
+  </header>
+
+  <div class="tkb-bar">
+    <p id="tkbInfo" role="status"></p>
+    <button onclick="toggleTkbEditor()">Đổi thời khóa biểu</button>
+    <div id="tkbEditor" class="panel" hidden>
+      <p>Mỗi thứ gồm dòng Sang và Chieu, các tiết cách nhau bằng dấu phẩy theo thứ tự tiết 1, 2, 3… Tiết trống ghi dấu -<br>
+      Viết tắt: Toan, Hoa, Ly, Van, Sinh, Anh, Tin, LS, TD, GDQP, HDTN</p>
+      <textarea id="tkbText" rows="14" spellcheck="false" autocapitalize="off"></textarea>
+      <div class="field-row" id="tokenRow"><label for="ghToken">Mã GitHub (nhập một lần trên máy dùng để đổi lịch)</label>
+        <input id="ghToken" type="password" autocomplete="off" placeholder="github_pat_..."></div>
+      <p id="tkbMsg" role="alert"></p>
+      <div class="panel-actions">
+        <button id="saveBtn" class="primary" onclick="saveTkb()">Lưu thời khóa biểu</button>
+        <button onclick="toggleTkbEditor()">Đóng</button>
+        <button class="ghost" onclick="resetTkb()">Về mặc định</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="app"></div>
+
+  <div class="preview-wrap">
+    <div class="copy-bar">
+      <h2>Xem trước &amp; sao chép</h2>
+      <div class="copy-actions">
+        <button id="copyBtn" onclick="copyPreview()">Sao chép toàn bộ</button>
+        <button id="zaloBtn" onclick="copyAndOpenZalo()">Sao chép &amp; mở Zalo</button>
+      </div>
+    </div>
+    <div class="zalo-link">
+      <label for="zaloLink">Link nhóm Zalo (không bắt buộc)</label>
+      <input id="zaloLink" type="url" placeholder="https://zalo.me/g/..." autocomplete="off">
+      <p id="zaloStatus" role="status"></p>
+    </div>
+    <div class="preview-box" id="previewBox">
+CHUẨN BỊ NGÀY …
+——————</div>
+  </div>
+
+</div>
+
+<script>
+const SUBJECTS = ["Toán Học","Hoá Học","Vật Lý","Giáo Dục Quốc Phòng","Hoạt Động Trải Nghiệm","Lịch Sử","Ngữ Văn","Sinh Học","Tiếng Anh","Tin Học","Thể Dục","Khác"];
+const SESSIONS = { morning: {label:"Buổi Sáng", max:5, headerKey:"SANG"}, afternoon: {label:"Buổi Chiều", max:4, headerKey:"CHIEU"} };
+const DASH = "——————"; // 8 em-dashes as specified
+
+/* ============================================================
+   THỜI KHOÁ BIỂU (TKB) — LOG MÔN HỌC THEO TỪNG THỨ
+   ============================================================
+   Đây là nơi bạn khai báo TOÀN BỘ thời khoá biểu cố định của
+   mình. Mỗi khi mở file và bấm chọn "Thứ 2", "Thứ 3"... app sẽ
+   tự động điền đúng các môn + tiết của ngày đó vào SÁNG/CHIỀU,
+   bạn chỉ cần bấm "Sửa" từng môn để gõ thêm lời nhắc.
+
+   CÁCH KHAI BÁO:
+   - Mỗi thứ là một mảng các dòng, mỗi dòng là 1 môn học:
+       { subject: "Tên Môn (phải khớp đúng chữ trong SUBJECTS ở trên)",
+         session: "morning" hoặc "afternoon",
+         tiets:   [danh sách số tiết, ví dụ [1] hoặc [2,3]] }
+   - "morning" tối đa tiết 1-5, "afternoon" tối đa tiết 1-4.
+   - Nếu 1 môn dạy liền 2 tiết, ghi gộp: tiets:[1,2].
+   - Không cần khai báo "Khác" ở đây — mục "Khác" luôn nhập tay.
+   - Ngày nào nghỉ / không có lịch thì để mảng rỗng: [].
+   - Copy đúng khuôn { subject:"...", session:"...", tiets:[...] },
+     phân cách nhau bằng dấu phẩy, thứ tự tiết trước sau không
+     quan trọng vì app tự sắp xếp lại theo số tiết.
+
+   VÍ DỤ (Thứ 2) đã điền sẵn để bạn xem mẫu — hãy SỬA lại cho
+   đúng thời khoá biểu thật của bạn, rồi làm tương tự cho các
+   thứ còn lại.
+   ============================================================ */
+let TKB = {
+  T2: [
+    { subject: "Hoạt Động Trải Nghiệm", session: "morning", tiets: [1] },
+    { subject: "Hoá Học",               session: "morning", tiets: [2] },
+    { subject: "Ngữ Văn",               session: "morning", tiets: [3,4] },
+    { subject: "Vật Lý",                session: "morning", tiets: [5] }
+  ],
+  T3: [
+    { subject: "Sinh Học",              session: "morning", tiets: [1] },
+    { subject: "Tiếng Anh",             session: "morning", tiets: [2] },
+    { subject: "Vật Lý",                session: "morning", tiets: [3] },
+    { subject: "Lịch Sử",               session: "morning", tiets: [4] },
+    { subject: "Giáo Dục Quốc Phòng",   session: "morning", tiets: [5] },
+    { subject: "Toán",                  session: "afternoon", tiets: [1,2] }
+  ],
+  T4: [
+    { subject: "Tin Học",               session: "morning", tiets: [1,2] },
+    { subject: "Lịch Sử",               session: "morning", tiets: [3] },
+		{ subject: "Vật Lý",               session: "morning", tiets: [4] },
+    { subject: "Hoạt Động Trải Nghiệm", session: "morning", tiets: [5] }
+  ],
+  T5: [
+    { subject: "Toán",                  session: "morning", tiets: [1,2] },
+    { subject: "Tiếng Anh",             session: "morning", tiets: [3] },
+    { subject: "Hoá Học",               session: "morning", tiets: [4,5] },
+    { subject: "Tin Học",               session: "afternoon", tiets: [1,2] },
+    { subject: "Giáo Dục Thể Chất",     session: "afternoon", tiets: [3,4] }
+  ],
+  T6: [
+    { subject: "Tiếng Anh",             session: "morning", tiets: [1] },
+    { subject: "Giáo Dục Thể Chất",     session: "morning", tiets: [2,3] },
+    { subject: "Sinh Học",              session: "morning", tiets: [4] },
+    { subject: "Giáo Dục Quốc Phòng",   session: "morning", tiets: [5] },
+    { subject: "Hoạt Động Trải Nghiệm", session: "afternoon", tiets: [2,3] },
+    { subject: "Sinh Học",              session: "afternoon", tiets: [4] }
+  ],
+  T7: [
+    { subject: "Hoạt Động Trải Nghiệm", session: "morning", tiets: [1] },
+    { subject: "Sinh Học",              session: "morning", tiets: [2] },
+    { subject: "Ngữ Văn",               session: "morning", tiets: [3] },
+    { subject: "Hoá Học",               session: "morning", tiets: [4] }
+  ]
+};
+
+const DAY_ORDER = ["T2","T3","T4","T5","T6","T7"];
+const DAY_LABELS = { T2:"Thứ 2", T3:"Thứ 3", T4:"Thứ 4", T5:"Thứ 5", T6:"Thứ 6", T7:"Thứ 7" };
+let selectedDay = null; // key trong DAY_ORDER, hoặc null nếu chưa chọn / là Chủ Nhật
+
+// Trả về chuỗi "DD/MM" của ngày mai, tính theo giờ Việt Nam.
+// Dùng đối tượng Date thật (setDate) thay vì cộng chuỗi số, nên
+// Date tự xử lý việc chuyển tháng/năm đúng ở các mốc 30, 31 và 28/29 tháng 2
+// (ví dụ 31/12 -> 1/1 năm sau, 28/2 hoặc 29/2 -> 1/3, v.v.)
+function getTomorrowDateVN(){
+  const now = new Date();
+  // Lấy các thành phần ngày/tháng/năm hiện tại theo múi giờ Việt Nam
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric', month: '2-digit', day: '2-digit'
+  }).formatToParts(now);
+  const map = {};
+  parts.forEach(p => { map[p.type] = p.value; });
+  // Tạo Date ở giờ trưa UTC để tránh lệch ngày do offset múi giờ
+  const vnToday = new Date(Date.UTC(Number(map.year), Number(map.month) - 1, Number(map.day), 12, 0, 0));
+  vnToday.setUTCDate(vnToday.getUTCDate() + 1); // Date object tự xử lý tràn tháng/năm
+  const dd = String(vnToday.getUTCDate()).padStart(2, '0');
+  const mm = String(vnToday.getUTCMonth() + 1).padStart(2, '0');
+  return `${dd}/${mm}`;
+}
+
+// Trả về mã thứ ("T2".."T7", hoặc null nếu là Chủ Nhật) của ngày mai theo giờ VN
+function getTomorrowWeekdayVN(){
+  const now = new Date();
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric', month: '2-digit', day: '2-digit'
+  }).formatToParts(now);
+  const map = {};
+  parts.forEach(p => { map[p.type] = p.value; });
+  const vnToday = new Date(Date.UTC(Number(map.year), Number(map.month) - 1, Number(map.day), 12, 0, 0));
+  vnToday.setUTCDate(vnToday.getUTCDate() + 1);
+  const dow = vnToday.getUTCDay(); // 0=CN,1=T2,...,6=T7
+  const keys = [null,"T2","T3","T4","T5","T6","T7"];
+  return keys[dow];
+}
+
+// entries: {id, subject, session, tiets:[], tags:{kttx,kt1t}, reminders:[], otherText}
+let entries = [];
+let nextId = 1;
+let editingId = null;
+
+// current form state
+let form = null; // null = no subject selected
+
+function resetForm(subject){
+  form = {
+    subject: subject,
+    session: subject === "Khác" ? null : null,
+    tiets: [],
+    kttx: false,
+    kt1t: false,
+    reminders: [""],
+    otherText: ""
+  };
+}
+
+function usedTiets(session, excludeId){
+  const used = new Set();
+  entries.forEach(e=>{
+    if(e.id === excludeId) return;
+    if(e.subject === "Khác") return;
+    if(e.session !== session) return;
+    e.tiets.forEach(t=>used.add(t));
+  });
+  return used;
+}
+
+function selectDay(dayKey){
+  if(entries.length > 0){
+    const ok = confirm(`Danh sách môn hiện tại sẽ được thay bằng lịch của ${DAY_LABELS[dayKey]}. Tiếp tục?`);
+    if(!ok) return;
+  }
+  applyDay(dayKey);
+}
+
+function applyDay(dayKey){
+  selectedDay = dayKey;
+  form = null;
+  editingId = null;
+  entries = [];
+  nextId = 1;
+  const rows = TKB[dayKey] || [];
+  rows.forEach(row=>{
+    entries.push({
+      id: nextId++,
+      subject: row.subject,
+      session: row.session,
+      tiets: [...row.tiets].sort((a,b)=>a-b),
+      kttx: false,
+      kt1t: false,
+      reminders: []
+    });
+  });
+  render();
+}
+
+function renderDaySelector(){
+  let html = `<div class="field-row">`;
+  html += `<div class="day-row">`;
+  DAY_ORDER.forEach(key=>{
+    const active = selectedDay === key ? 'active' : '';
+    html += `<button class="day-btn ${active}" onclick="selectDay('${key}')">${DAY_LABELS[key]}</button>`;
+  });
+  html += `</div>`;
+  html += `</div>`;
+  return html;
+}
+
+function selectSubject(subject){
+  editingId = null;
+  resetForm(subject);
+  render();
+}
+
+function selectSession(session){
+  if(!form) return;
+  form.session = session;
+  form.tiets = []; // reset tiet selection when switching session
+  render();
+}
+
+function toggleTiet(t){
+  if(!form || !form.session) return;
+  const idx = form.tiets.indexOf(t);
+  if(idx >= 0){
+    form.tiets.splice(idx,1);
+  } else {
+    if(form.tiets.length >= 3) return; // max 1-3 tiết
+    form.tiets.push(t);
+  }
+  render();
+}
+
+function toggleTag(tag){
+  if(!form) return;
+  form[tag] = !form[tag];
+  render();
+}
+
+function updateReminder(idx, value){
+  if(!form) return;
+  form.reminders[idx] = value;
+  const isLast = idx === form.reminders.length - 1;
+
+  if(isLast && value.trim() !== ""){
+    // Defer DOM change to avoid breaking Vietnamese IME (Telex/VNI) composition
+    setTimeout(() => {
+      if(form.reminders[form.reminders.length - 1].trim() !== ""){
+        form.reminders.push("");
+        const container = document.getElementById('reminderBoxes');
+        if(container){
+          container.appendChild(makeReminderBox(form.reminders.length - 1, ""));
+        }
+      }
+    }, 0);
+  } else if(!isLast && value.trim() === "" && form.reminders.length > 1){
+    setTimeout(() => {
+      if(form.reminders[idx].trim() === ""){
+        form.reminders.splice(idx,1);
+        renderReminderBoxes();
+      }
+    }, 0);
+  }
+}
+
+function makeReminderBox(idx, val){
+  const ta = document.createElement('textarea');
+  ta.rows = 1;
+  ta.placeholder = `Lời nhắc ${idx+1}`;
+  ta.value = val;
+  ta.addEventListener('input', (e)=>{ updateReminder(idx, e.target.value); });
+  return ta;
+}
+
+function renderReminderBoxes(){
+  const container = document.getElementById('reminderBoxes');
+  if(!container) return;
+  container.innerHTML = '';
+  form.reminders.forEach((val, idx)=>{
+    container.appendChild(makeReminderBox(idx, val));
+  });
+}
+
+function updateOtherText(value){
+  if(!form) return;
+  form.otherText = value;
+}
+
+function isFormValid(){
+  if(!form) return false;
+  if(form.subject === "Khác"){
+    return form.otherText && form.otherText.trim() !== "";
+  }
+  if(!form.session) return false;
+  if(form.tiets.length === 0) return false;
+  return true; // không bắt buộc phải có nội dung lời nhắc
+}
+
+function saveEntry(){
+  if(!isFormValid()) return;
+  const cleanReminders = form.reminders.map(r=>r.trim()).filter(r=>r!=="");
+  const entry = {
+    id: editingId || nextId++,
+    subject: form.subject,
+    session: form.session,
+    tiets: [...form.tiets].sort((a,b)=>a-b),
+    kttx: form.kttx,
+    kt1t: form.kt1t,
+    reminders: cleanReminders,
+    otherText: form.otherText.trim()
+  };
+  if(editingId){
+    const idx = entries.findIndex(e=>e.id===editingId);
+    entries[idx] = entry;
+  } else {
+    entries.push(entry);
+  }
+  editingId = null;
+  form = null;
+  render();
+}
+
+function cancelForm(){
+  form = null;
+  editingId = null;
+  render();
+}
+
+function editEntry(id){
+  const e = entries.find(en=>en.id===id);
+  if(!e) return;
+  editingId = id;
+  form = {
+    subject: e.subject,
+    session: e.session,
+    tiets: [...e.tiets],
+    kttx: e.kttx,
+    kt1t: e.kt1t,
+    reminders: e.reminders.length ? [...e.reminders, ""] : [""],
+    otherText: e.otherText || ""
+  };
+  render();
+}
+
+function deleteEntry(id){
+  entries = entries.filter(e=>e.id!==id);
+  if(editingId === id){ editingId = null; form = null; }
+  render();
+}
+
+function clearAllTiets(){
+  const count = entries.filter(e=>e.subject!=="Khác").length;
+  if(!count) return;
+  const day = selectedDay ? ` (${DAY_LABELS[selectedDay]})` : '';
+  if(!confirm(`Xoá tất cả ${count} môn đã xếp tiết trong ngày${day}?`)) return;
+  entries = entries.filter(e=>e.subject==="Khác");
+  if(form && form.subject !== "Khác"){ form = null; editingId = null; }
+  render();
+}
+
+function escapeHtml(str){
+  return str.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+
+function renderSubjectGrid(){
+  const usedInCurrentSessionAll = null; // subjects themselves are never disabled by tiet logic
+  let html = `<div class="subject-grid">`;
+  SUBJECTS.forEach(s=>{
+    const active = form && form.subject === s ? 'active' : '';
+    html += `<button class="subject-btn ${active}" onclick="selectSubject('${s.replace(/'/g,"\\'")}')">${s}</button>`;
+  });
+  html += `</div>`;
+  return html;
+}
+
+function renderForm(){
+  if(!form) return '';
+  const isOther = form.subject === "Khác";
+  let html = `<div class="panel">`;
+  html += `<h3>${editingId ? 'Chỉnh sửa' : 'Thêm'}: ${escapeHtml(form.subject)}</h3>`;
+
+  if(!isOther){
+    // session picker
+    html += `<div class="field-row"><label>Buổi</label><div class="pill-row">`;
+    Object.entries(SESSIONS).forEach(([key,val])=>{
+      let cls = 'pill';
+      if(form.session === key) cls += key==='morning' ? ' active-morning' : ' active-afternoon';
+      html += `<button class="${cls}" onclick="selectSession('${key}')">${val.label}</button>`;
+    });
+    html += `</div></div>`;
+
+    if(form.session){
+      const max = SESSIONS[form.session].max;
+      const used = usedTiets(form.session, editingId);
+      html += `<div class="field-row"><label>Tiết (chọn 1–3)</label><div class="pill-row">`;
+      for(let t=1;t<=max;t++){
+        const isUsedByOther = used.has(t) && !form.tiets.includes(t);
+        const isSelected = form.tiets.includes(t);
+        const disabled = isUsedByOther ? 'disabled' : '';
+        const cls = isSelected ? 'pill tiet-active' : 'pill';
+        html += `<button class="${cls}" ${disabled} onclick="toggleTiet(${t})">Tiết ${t}</button>`;
+      }
+      html += `</div></div>`;
+
+      html += `<div class="field-row"><label>Loại (không bắt buộc)</label><div class="pill-row">`;
+      html += `<button class="pill ${form.kttx?'tag-active':''}" onclick="toggleTag('kttx')">KTTX</button>`;
+      html += `<button class="pill ${form.kt1t?'tag-active':''}" onclick="toggleTag('kt1t')">KT 1 Tiết</button>`;
+      html += `</div></div>`;
+    }
+
+    html += `<div class="field-row reminders-box"><label>Lời nhắc</label><div id="reminderBoxes"></div></div>`;
+  } else {
+    html += `<div class="field-row other-box"><label>Nội dung nhắc nhở</label>`;
+    html += `<textarea rows="2" id="otherTextarea" placeholder="Nhập nội dung...">${escapeHtml(form.otherText)}</textarea></div>`;
+  }
+
+  html += `<div class="panel-actions">`;
+  html += `<button class="primary" onclick="saveEntry()">Xong</button>`;
+  html += `<button class="ghost" onclick="cancelForm()">Huỷ</button>`;
+  html += `</div>`;
+  html += `</div>`;
+  return html;
+}
+
+function renderEntryList(session){
+  const list = entries.filter(e => e.subject !== "Khác" && e.session === session)
+                       .sort((a,b)=> a.tiets[0]-b.tiets[0]);
+  if(list.length === 0){
+    return `<p class="empty-note">Chưa có môn học nào được thêm.</p>`;
+  }
+  let html = '';
+  list.forEach(e=>{
+    html += renderCard(e);
+  });
+  return html;
+}
+
+function renderOtherList(){
+  const list = entries.filter(e => e.subject === "Khác");
+  if(list.length === 0) return '';
+  let html = `<div class="section-title">KHÁC</div>`;
+  list.forEach(e=>{
+    html += renderCard(e);
+  });
+  return html;
+}
+
+function renderCard(e){
+  const tietStr = e.subject === "Khác" ? '' : `[${e.tiets.join(',')}] `;
+  const tags = [];
+  if(e.kttx) tags.push('KTTX');
+  if(e.kt1t) tags.push('KT 1 Tiết');
+  const tagStr = tags.length ? tags.join(' · ') : '';
+  let html = `<div class="entry-card">`;
+  html += `<div>`;
+  if(e.subject !== "Khác"){
+    html += `<div class="meta">${SESSIONS[e.session].label}</div>`;
+    html += `<div class="title">${tietStr}${escapeHtml(e.subject)}</div>`;
+    if(tagStr) html += `<div class="tags-line">${tagStr}</div>`;
+    html += `<ul>`;
+    e.reminders.forEach(r=> html += `<li>${escapeHtml(r)}</li>`);
+    html += `</ul>`;
+  } else {
+    html += `<div class="title">${escapeHtml(e.otherText)}</div>`;
+  }
+  html += `</div>`;
+  html += `<div class="actions">`;
+  html += `<button class="edit" onclick="editEntry(${e.id})">Sửa</button>`;
+  html += `<button class="del" onclick="deleteEntry(${e.id})">Xoá</button>`;
+  html += `</div></div>`;
+  return html;
+}
+
+function render(){
+  const app = document.getElementById('app');
+  let html = '';
+
+  html += renderDaySelector();
+  html += renderSubjectGrid();
+  html += renderForm();
+
+  const hasAfternoon = entries.some(e=>e.subject!=="Khác" && e.session==='afternoon');
+  const editingAfternoon = form && form.subject !== "Khác" && form.session === 'afternoon';
+
+  if(entries.some(e=>e.subject!=="Khác")){
+    html += `<div class="clear-row"><button class="ghost" onclick="clearAllTiets()">Xoá tất cả tiết trong ngày</button></div>`;
+  }
+
+  html += `<div class="section-title">SÁNG</div>`;
+  html += `<div class="session-block sang">${renderEntryList('morning')}</div>`;
+
+  if(hasAfternoon || editingAfternoon){
+    html += `<div class="section-title">CHIỀU</div>`;
+    html += `<div class="session-block chieu">${renderEntryList('afternoon')}</div>`;
+  }
+
+  const otherHtml = renderOtherList();
+  if(otherHtml) html += otherHtml;
+
+  app.innerHTML = html;
+
+  if(form && form.subject !== "Khác"){
+    renderReminderBoxes();
+  }
+  if(form && form.subject === "Khác"){
+    const ta = document.getElementById('otherTextarea');
+    if(ta){
+      ta.addEventListener('input', (e)=> updateOtherText(e.target.value));
+    }
+  }
+
+  updatePreview();
+}
+
+function buildPreview(){
+  let lines = [];
+  lines.push(`CHUẨN BỊ NGÀY ${getTomorrowDateVN()}`);
+  const PE_SUBJECTS = ["Thể Dục","Giáo Dục Thể Chất","Giáo Dục Quốc Phòng"];
+  if(entries.some(e => e.session === 'morning' && PE_SUBJECTS.includes(e.subject))){
+    lines.push("Đồng phục thể dục");
+  }
+  lines.push(DASH);
+
+  function subjectBlock(e){
+    const tietStr = `[${e.tiets.join(',')}]`;
+    const tags = [];
+    if(e.kttx) tags.push('[KTTX]');
+    if(e.kt1t) tags.push('[KT 1 Tiết]');
+    const tagStr = tags.length ? tags.join(' ') + ' ' : '';
+    const b = [];
+    b.push(`${tietStr} ${tagStr}${e.subject}:`);
+    e.reminders.forEach(r => b.push(`- ${r}`));
+    return b;
+  }
+
+  const morningList = entries.filter(e=>e.subject!=="Khác" && e.session==='morning').sort((a,b)=>a.tiets[0]-b.tiets[0]);
+  if(morningList.length){
+    morningList.forEach((e,idx)=>{
+      lines = lines.concat(subjectBlock(e));
+      lines.push(DASH);
+    });
+  }
+
+  const afternoonList = entries.filter(e=>e.subject!=="Khác" && e.session==='afternoon').sort((a,b)=>a.tiets[0]-b.tiets[0]);
+  if(afternoonList.length){
+    lines.push("CHIỀU");
+    lines.push(DASH);
+    afternoonList.forEach((e,idx)=>{
+      lines = lines.concat(subjectBlock(e));
+      lines.push(DASH);
+    });
+  }
+
+  const otherList = entries.filter(e=>e.subject==="Khác");
+  if(otherList.length){
+    lines.push("KHÁC");
+    lines.push(DASH);
+    otherList.forEach(e=>{
+      lines.push(`- ${e.otherText}`);
+      lines.push(DASH);
+    });
+  }
+
+  // remove trailing dash if last line is dash and dedupe adjacent dashes just in case
+  let cleaned = [];
+  for(let i=0;i<lines.length;i++){
+    if(lines[i] === DASH && cleaned.length && cleaned[cleaned.length-1] === DASH){
+      continue; // skip duplicate adjacent dash
+    }
+    cleaned.push(lines[i]);
+  }
+  while(cleaned.length && cleaned[cleaned.length-1] === DASH){
+    cleaned.pop(); // không để dòng ngăn cách ở cuối
+  }
+
+  return cleaned.join('\n');
+}
+
+function updatePreview(){
+  document.getElementById('previewBox').textContent = buildPreview();
+}
+
+function copyPreview(){
+  const text = buildPreview();
+  navigator.clipboard.writeText(text).then(()=>{
+    const btn = document.getElementById('copyBtn');
+    const original = btn.textContent;
+    btn.textContent = "Đã sao chép ✓";
+    btn.classList.add('copied');
+    setTimeout(()=>{ btn.textContent = original; btn.classList.remove('copied'); }, 1600);
+  }).catch(()=>{
+    // fallback
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+  });
+}
+
+// Sao chép đồng bộ ngay trong lần bấm (cần cho iOS, và để kịp trước khi chuyển sang Zalo)
+function copySync(text){
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.setAttribute('readonly','');
+  ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;';
+  document.body.appendChild(ta);
+  ta.focus();
+  ta.select();
+  ta.setSelectionRange(0, text.length);
+  let ok = false;
+  try{ ok = document.execCommand('copy'); }catch(e){}
+  document.body.removeChild(ta);
+  return ok;
+}
+
+const zaloInput = document.getElementById('zaloLink');
+try{ zaloInput.value = localStorage.getItem('zaloLink') || ''; }catch(e){}
+zaloInput.addEventListener('input', ()=>{
+  try{ localStorage.setItem('zaloLink', zaloInput.value.trim()); }catch(e){}
+});
+
+function copyAndOpenZalo(){
+  const status = document.getElementById('zaloStatus');
+  let link = zaloInput.value.trim();
+  if(link && !/^(https:\/\/)?zalo\.me\//i.test(link)){
+    status.textContent = "Link phải có dạng https://zalo.me/...";
+    return;
+  }
+  if(link && !/^https:/i.test(link)) link = 'https://' + link;
+  const text = buildPreview();
+  const open = ()=>{
+    status.textContent = '';
+    if(link) window.open(link, '_blank');
+    else window.location.href = 'zalo://';
+  };
+  if(copySync(text)){ open(); return; }
+  const fail = ()=>{ status.textContent = "Không sao chép được, hãy bôi đen khung xem trước để chép tay."; };
+  if(navigator.clipboard) navigator.clipboard.writeText(text).then(open).catch(fail);
+  else fail();
+}
+
+/* ===== ĐỔI THỜI KHOÁ BIỂU (lưu trong trình duyệt) ===== */
+const TKB_KEY = 'tkbData';
+const DEFAULT_TKB = TKB;
+let shownAt = 0; // thời điểm cập nhật của lịch đang hiển thị
+const ABBR = { toan:"Toán Học", hoa:"Hoá Học", ly:"Vật Lý", gdqp:"Giáo Dục Quốc Phòng",
+  hdtn:"Hoạt Động Trải Nghiệm", ls:"Lịch Sử", van:"Ngữ Văn", nguvan:"Ngữ Văn", sinh:"Sinh Học",
+  anh:"Tiếng Anh", tin:"Tin Học", td:"Thể Dục" };
+const SHORT = { "Toán":"Toan","Toán Học":"Toan","Hoá Học":"Hoa","Vật Lý":"Ly","Giáo Dục Quốc Phòng":"GDQP",
+  "Hoạt Động Trải Nghiệm":"HDTN","Lịch Sử":"LS","Ngữ Văn":"Van","Sinh Học":"Sinh","Tiếng Anh":"Anh",
+  "Tin Học":"Tin","Thể Dục":"TD","Giáo Dục Thể Chất":"TD" };
+const SHIFTS = { morning:"Sang", afternoon:"Chieu" };
+
+// Bỏ dấu, khoảng trắng, chữ hoa: "Thứ 2" -> "thu2", "Ngữ Văn" -> "nguvan"
+function norm(t){
+  return t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase().replace(/\s+/g,'');
+}
+
+function parseTkb(text){
+  const tkb = {}, errors = [];
+  let day = null, seen = new Set();
+  text.split('\n').forEach((raw,i)=>{
+    const line = raw.trim();
+    if(!line) return;
+    const fail = msg => errors.push(`Dòng ${i+1}: ${msg}`);
+    const d = norm(line).match(/^(?:thu|t)([2-7]):?$/);
+    if(d){
+      day = 'T'+d[1];
+      if(tkb[day]) fail(`Thứ ${d[1]} bị ghi 2 lần`);
+      tkb[day] = []; seen = new Set();
+      return;
+    }
+    const m = line.match(/^([^:：]+)[:：](.*)$/);
+    const name = m ? norm(m[1]) : '';
+    const session = name === 'sang' ? 'morning' : name === 'chieu' ? 'afternoon' : null;
+    if(!session) return fail(`không hiểu "${line}"`);
+    if(!day) return fail('cần ghi Thu2, Thu3… trước');
+    if(seen.has(session)) return fail(`buổi ${SHIFTS[session]} bị ghi 2 lần`);
+    seen.add(session);
+    const items = m[2].split(/[,，]/).map(x=>x.trim());
+    let prev = null;
+    items.forEach((item,idx)=>{
+      const k = norm(item);
+      if(!k || k === '-'){ prev = null; return; }
+      if(!Object.prototype.hasOwnProperty.call(ABBR,k)){ prev = null; return fail(`không có môn "${item}"`); }
+      if(prev && prev.subject === ABBR[k]) prev.tiets.push(idx+1);
+      else tkb[day].push(prev = { subject: ABBR[k], session, tiets:[idx+1] });
+    });
+  });
+  if(!Object.values(tkb).some(r=>r.length)) errors.push('Chưa có tiết học nào.');
+  return { tkb, errors };
+}
+
+function tkbToText(tkb){
+  return DAY_ORDER.map(day=>{
+    const out = ['Thu' + day.slice(1)];
+    Object.keys(SHIFTS).forEach(session=>{
+      const slots = [];
+      (tkb[day]||[]).filter(r=>r.session===session).forEach(r=>r.tiets.forEach(t=>slots[t-1] = SHORT[r.subject]||r.subject));
+      out.push(`${SHIFTS[session]} : ${Array.from(slots, x=>x||'-').join(', ')}`);
+    });
+    return out.join('\n');
+  }).join('\n');
+}
+
+// Số nút tiết tự tăng theo TKB (tối thiểu sáng 5, chiều 4)
+function useTkb(tkb, updatedAt){
+  TKB = tkb;
+  shownAt = updatedAt || 0;
+  SESSIONS.morning.max = 5; SESSIONS.afternoon.max = 4;
+  Object.values(tkb).flat().forEach(r=>{
+    SESSIONS[r.session].max = Math.max(SESSIONS[r.session].max, ...r.tiets);
+  });
+  let info = 'Đang dùng thời khóa biểu mặc định';
+  if(updatedAt){
+    const d = new Date(updatedAt), o = { timeZone:'Asia/Ho_Chi_Minh' };
+    info = `Thời khóa biểu cập nhật lúc ${d.toLocaleTimeString('vi-VN',{...o,hour:'2-digit',minute:'2-digit'})} ngày ${d.toLocaleDateString('vi-VN',{...o,day:'2-digit',month:'2-digit',year:'numeric'})}`;
+  }
+  document.getElementById('tkbInfo').textContent = info;
+}
+
+function toggleTkbEditor(){
+  const box = document.getElementById('tkbEditor');
+  box.hidden = !box.hidden;
+  if(!box.hidden){
+    document.getElementById('tkbText').value = tkbToText(TKB);
+    document.getElementById('tkbMsg').textContent = '';
+  }
+}
+
+function refreshDay(){
+  const day = selectedDay || getTomorrowWeekdayVN();
+  if(day) applyDay(day);
+  else { entries = []; form = null; editingId = null; render(); }
+}
+
+// Kho GitHub suy ra từ địa chỉ trang: <user>.github.io/<repo>/
+function ghRepo(){
+  const host = location.hostname.toLowerCase();
+  if(!host.endsWith('.github.io')) return null;
+  const first = location.pathname.split('/')[1];
+  const repo = first && !first.endsWith('.html') ? first : host;
+  return `${host.split('.')[0]}/${repo}`;
+}
+
+// Ghi tkb.json vào kho (tạo mới hoặc ghi đè)
+async function pushTkb(data, token){
+  const url = `https://api.github.com/repos/${ghRepo()}/contents/tkb.json`;
+  const headers = { Authorization:`Bearer ${token}`, Accept:'application/vnd.github+json' };
+  const old = await fetch(url, { headers, cache:'no-store' });
+  if(!old.ok && old.status !== 404) throw old.status;
+  const sha = old.ok ? (await old.json()).sha : undefined;
+  const content = btoa(unescape(encodeURIComponent(JSON.stringify(data, null, 2))));
+  const res = await fetch(url, { method:'PUT', headers,
+    body: JSON.stringify({ message:'Cập nhật thời khóa biểu', content, sha }) });
+  if(!res.ok) throw res.status;
+}
+
+function storeLocal(data){
+  try{ localStorage.setItem(TKB_KEY, JSON.stringify(data)); return true; }catch(e){ return false; }
+}
+
+async function saveTkb(){
+  const msg = document.getElementById('tkbMsg');
+  const btn = document.getElementById('saveBtn');
+  const text = document.getElementById('tkbText').value;
+  const { tkb, errors } = parseTkb(text);
+  if(errors.length){ msg.textContent = errors.slice(0,6).join('\n'); return; }
+  const token = document.getElementById('ghToken').value.trim();
+  if(ghRepo() && !token){ msg.textContent = 'Cần nhập mã GitHub để lưu cho mọi thiết bị.'; return; }
+  const missing = DAY_ORDER.filter(d=>!tkb[d]).map(d=>DAY_LABELS[d]);
+  const warn = missing.length ? `Chưa nhập ${missing.join(', ')} (sẽ để trống). ` : '';
+  if(!confirm(warn + 'Lưu thời khóa biểu mới? Lời nhắc đang soạn sẽ bị xoá.')) return;
+  const data = { text, updatedAt: Date.now() };
+  if(ghRepo()){
+    btn.disabled = true; msg.textContent = 'Đang lưu lên GitHub…';
+    try{ await pushTkb(data, token); }
+    catch(code){
+      msg.textContent = code === 401 ? 'Mã GitHub sai hoặc đã hết hạn.'
+        : (code === 403 || code === 404) ? 'Mã GitHub chưa có quyền ghi vào kho này (cần Contents: Read and write).'
+        : 'Chưa lưu được. Hãy kiểm tra mạng rồi bấm Lưu lại.';
+      return;
+    }
+    finally{ btn.disabled = false; }
+    try{ localStorage.setItem('ghToken', token); }catch(e){}
+  }
+  const saved = storeLocal(data);
+  useTkb(tkb, data.updatedAt);
+  document.getElementById('tkbEditor').hidden = true;
+  refreshDay();
+  if(!ghRepo()) alert('Trang chưa chạy trên GitHub Pages nên chỉ lưu trên máy này.');
+  else if(!saved) alert('Đã lưu lên GitHub. Trình duyệt này không cho lưu bản sao.');
+}
+
+// Điền lịch mặc định vào ô; bấm Lưu để áp dụng cho mọi thiết bị
+function resetTkb(){
+  document.getElementById('tkbText').value = tkbToText(DEFAULT_TKB);
+  document.getElementById('tkbMsg').textContent = 'Đã điền lịch mặc định. Bấm Lưu để áp dụng.';
+}
+
+// Lấy lịch mới nhất từ kho; chỉ áp dụng khi mới hơn bản đang dùng
+async function syncTkb(){
+  try{
+    const res = await fetch('tkb.json?t=' + Date.now(), { cache:'no-store' });
+    if(!res.ok) return;
+    const data = await res.json();
+    if(!(data.updatedAt > shownAt)) return;
+    const { tkb, errors } = parseTkb(data.text);
+    if(errors.length) return;
+    const typing = form || entries.some(e=>e.subject==="Khác" || e.kttx || e.kt1t || e.reminders.length);
+    useTkb(tkb, data.updatedAt);
+    storeLocal(data);
+    if(!typing || confirm('Có thời khóa biểu mới. Tải lại danh sách môn? (lời nhắc đang soạn sẽ mất)')) refreshDay();
+  }catch(e){}
+}
+
+(function loadTkb(){
+  try{
+    const data = JSON.parse(localStorage.getItem(TKB_KEY));
+    if(data){
+      const { tkb, errors } = parseTkb(data.text);
+      if(!errors.length) return useTkb(tkb, data.updatedAt);
+    }
+  }catch(e){}
+  useTkb(DEFAULT_TKB, null);
+})();
+
+// Khi mở file: tự động chọn sẵn Thứ của "ngày mai" (nếu là ngày có lịch trong TKB)
+const initialDay = getTomorrowWeekdayVN();
+if(initialDay){
+  applyDay(initialDay); // entries đang rỗng nên không cần hỏi xác nhận
+} else {
+  render(); // ngày mai là Chủ Nhật -> không có thứ nào để tự chọn
+}
+
+try{ document.getElementById('ghToken').value = localStorage.getItem('ghToken') || ''; }catch(e){}
+syncTkb();
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) syncTkb(); });
+</script>
+</body>
+</html>
