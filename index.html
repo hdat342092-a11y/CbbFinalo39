@@ -69,6 +69,19 @@ button.ghost{color:var(--warn)}
 .zalo-link p{margin:6px 0 0;font-size:13px;color:var(--warn)}
 .zalo-link p:empty{display:none}
 .preview-box{background:var(--bg);border-radius:12px;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.6 ui-monospace,Menlo,Consolas,monospace;max-height:420px;overflow-y:auto}
+/* Ảnh thời khóa biểu (mặc định ẩn) */
+.tkb-bar>button+button{margin-left:6px}
+#imgPanel{text-align:left}
+#imgPaste{min-height:64px;padding:12px;border:2px dashed var(--line);border-radius:12px;background:var(--bg);color:var(--mute);font-size:14px;text-align:center;display:flex;align-items:center;justify-content:center;margin-bottom:10px;outline:none;-webkit-user-select:text;user-select:text}
+#imgPaste:focus{border-color:var(--main)}
+#imgThumbWrap{margin-bottom:10px;text-align:center}
+#imgThumb{max-width:100%;max-height:260px;border-radius:12px;border:1px solid var(--line);cursor:zoom-in}
+#imgMsg{white-space:pre-line;color:var(--warn);font-size:13px;margin:0 0 10px}
+#imgMsg:empty{display:none}
+#imgOverlay{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.92);overflow:auto;-webkit-overflow-scrolling:touch;padding:calc(56px + env(safe-area-inset-top,0px)) 8px calc(16px + env(safe-area-inset-bottom,0px))}
+#imgOverlay[hidden]{display:none}
+#imgOverlay img{display:block;max-width:100%;margin:0 auto;touch-action:pan-x pan-y pinch-zoom}
+#imgOverlayClose{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:12px;z-index:1001;background:#fff}
 </style>
 </head>
 <body>
@@ -81,6 +94,22 @@ button.ghost{color:var(--warn)}
   <div class="tkb-bar">
     <p id="tkbInfo" role="status"></p>
     <button onclick="toggleTkbEditor()">Đổi thời khóa biểu</button>
+    <button onclick="toggleImgPanel()">Ảnh thời khóa biểu</button>
+    <div id="imgPanel" class="panel" hidden>
+      <h3>Ảnh thời khóa biểu</h3>
+      <div id="imgPaste" contenteditable="true" spellcheck="false" role="textbox" aria-label="Vùng dán ảnh">Chạm vào đây rồi dán ảnh (Ctrl+V / chạm giữ → Dán)</div>
+      <div id="imgThumbWrap" hidden><img id="imgThumb" alt="Ảnh thời khóa biểu" onclick="openImg()"></div>
+      <input id="imgFile" type="file" accept="image/*" hidden>
+      <p id="imgMsg" role="alert"></p>
+      <div class="panel-actions">
+        <button id="imgPasteBtn" onclick="pasteImgFromClipboard()">Dán ảnh</button>
+        <button onclick="document.getElementById('imgFile').click()">Chọn từ máy</button>
+        <button id="imgSaveBtn" class="primary" onclick="saveImg()" disabled>Lưu ảnh</button>
+        <button id="imgOpenBtn" onclick="openImg()" disabled>Mở ảnh</button>
+        <button id="imgDelBtn" class="ghost" onclick="deleteImg()" disabled>Xoá ảnh</button>
+        <button onclick="toggleImgPanel()">Đóng</button>
+      </div>
+    </div>
     <div id="tkbEditor" class="panel" hidden>
       <p>Mỗi thứ gồm dòng Sang và Chieu, các tiết cách nhau bằng dấu phẩy theo thứ tự tiết 1, 2, 3… Tiết trống ghi dấu -<br>
       Viết tắt: Toan, Hoa, Ly, Van, Sinh, Anh, Tin, LS, TD, GDQP, HDTN</p>
@@ -937,6 +966,199 @@ if(initialDay){
 try{ document.getElementById('ghToken').value = localStorage.getItem('ghToken') || ''; }catch(e){}
 syncTkb();
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) syncTkb(); });
+
+/* ===== ẢNH THỜI KHOÁ BIỂU (dán / lưu / thay thế / mở) ===== */
+const IMG_KEY = 'tkbImage';
+const IMG_FILE = 'tkb-image.json'; // lưu trong kho GitHub, cùng cách với tkb.json
+let imgSaved = null;   // { img: dataURL, updatedAt }
+let imgPending = null; // ảnh vừa dán/chọn, chưa lưu
+let imgShownAt = 0;
+
+function imgMsg(t){ document.getElementById('imgMsg').textContent = t || ''; }
+
+function imgRefresh(){
+  const shown = imgPending || (imgSaved && imgSaved.img) || null;
+  const wrap = document.getElementById('imgThumbWrap');
+  const thumb = document.getElementById('imgThumb');
+  wrap.hidden = !shown;
+  if(shown) thumb.src = shown; else thumb.removeAttribute('src');
+  document.getElementById('imgSaveBtn').disabled = !imgPending;
+  document.getElementById('imgOpenBtn').disabled = !shown;
+  document.getElementById('imgDelBtn').disabled = !(imgSaved && imgSaved.img) && !imgPending;
+  document.getElementById('imgPasteBtn').textContent = shown ? 'Dán ảnh thay thế' : 'Dán ảnh';
+}
+
+function toggleImgPanel(){
+  const box = document.getElementById('imgPanel');
+  box.hidden = !box.hidden;
+  if(!box.hidden){ imgMsg(''); imgRefresh(); }
+  else { imgPending = null; }
+}
+
+// Thu nhỏ & nén ảnh để lưu gọn (tối đa 1600px, JPEG)
+function compressImage(blob){
+  return new Promise((resolve, reject)=>{
+    const url = URL.createObjectURL(blob);
+    const im = new Image();
+    im.onload = ()=>{
+      const max = 1600, k = Math.min(1, max / Math.max(im.width, im.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+      const g = c.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0,0,c.width,c.height);
+      g.drawImage(im, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', 0.85));
+    };
+    im.onerror = ()=>{ URL.revokeObjectURL(url); reject(); };
+    im.src = url;
+  });
+}
+
+async function stageImage(blob){
+  if(!blob || !/^image\//.test(blob.type)){ imgMsg('Đây không phải ảnh.'); return; }
+  try{
+    imgPending = await compressImage(blob);
+    imgMsg('');
+    imgRefresh();
+  }catch(e){ imgMsg('Không đọc được ảnh này.'); }
+}
+
+function imageFromItems(items){
+  for(const it of items || []){
+    if(it.kind === 'file' && /^image\//.test(it.type)) return it.getAsFile();
+  }
+  return null;
+}
+
+async function pasteImgFromClipboard(){
+  try{
+    const list = await navigator.clipboard.read();
+    for(const item of list){
+      const type = item.types.find(t=>/^image\//.test(t));
+      if(type){ await stageImage(await item.getType(type)); return; }
+    }
+    imgMsg('Bộ nhớ tạm chưa có ảnh. Hãy sao chép ảnh trước.');
+  }catch(e){
+    imgMsg('Máy không cho đọc trực tiếp. Hãy chạm vào khung bên trên rồi dán ảnh.');
+    document.getElementById('imgPaste').focus();
+  }
+}
+
+document.getElementById('imgPaste').addEventListener('paste', e=>{
+  e.preventDefault();
+  const f = imageFromItems(e.clipboardData && e.clipboardData.items)
+    || (e.clipboardData && e.clipboardData.files && e.clipboardData.files[0]);
+  if(f) stageImage(f); else imgMsg('Không thấy ảnh trong nội dung vừa dán.');
+});
+document.getElementById('imgPaste').addEventListener('beforeinput', e=>{ e.preventDefault(); });
+// Dán ở bất kỳ đâu khi panel đang mở (trừ các ô nhập khác)
+document.addEventListener('paste', e=>{
+  if(document.getElementById('imgPanel').hidden) return;
+  if(e.target && e.target.id === 'imgPaste') return;
+  if(e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+  const f = imageFromItems(e.clipboardData && e.clipboardData.items);
+  if(f){ e.preventDefault(); stageImage(f); }
+});
+document.getElementById('imgFile').addEventListener('change', e=>{
+  const f = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if(f) stageImage(f);
+});
+
+function imgToken(){
+  let t = document.getElementById('ghToken').value.trim();
+  if(!t){ try{ t = localStorage.getItem('ghToken') || ''; }catch(e){} }
+  return t;
+}
+
+async function pushImgFile(data, token){
+  const url = `https://api.github.com/repos/${ghRepo()}/contents/${IMG_FILE}`;
+  const headers = { Authorization:`Bearer ${token}`, Accept:'application/vnd.github+json' };
+  const old = await fetch(url, { headers, cache:'no-store' });
+  if(!old.ok && old.status !== 404) throw old.status;
+  const sha = old.ok ? (await old.json()).sha : undefined;
+  const content = btoa(unescape(encodeURIComponent(JSON.stringify(data))));
+  const res = await fetch(url, { method:'PUT', headers,
+    body: JSON.stringify({ message:'Cập nhật ảnh thời khóa biểu', content, sha }) });
+  if(!res.ok) throw res.status;
+}
+
+async function commitImg(img){
+  const btns = ['imgSaveBtn','imgDelBtn'].map(id=>document.getElementById(id));
+  const data = { img, updatedAt: Date.now() };
+  let token = '';
+  if(ghRepo()){
+    token = imgToken();
+    if(!token){ imgMsg('Cần nhập mã GitHub (ở mục Đổi thời khóa biểu) để lưu cho mọi thiết bị.'); return false; }
+    btns.forEach(b=>b.disabled = true); imgMsg('Đang lưu lên GitHub…');
+    try{ await pushImgFile(data, token); }
+    catch(code){
+      imgMsg(code === 401 ? 'Mã GitHub sai hoặc đã hết hạn.'
+        : (code === 403 || code === 404) ? 'Mã GitHub chưa có quyền ghi vào kho này (cần Contents: Read and write).'
+        : 'Chưa lưu được. Hãy kiểm tra mạng rồi thử lại.');
+      imgRefresh();
+      return false;
+    }
+    try{ localStorage.setItem('ghToken', token); }catch(e){}
+  }
+  imgSaved = data; imgShownAt = data.updatedAt;
+  let ok = true;
+  try{ localStorage.setItem(IMG_KEY, JSON.stringify(data)); }catch(e){ ok = false; }
+  imgMsg(!ghRepo() ? 'Trang chưa chạy trên GitHub Pages nên chỉ lưu trên máy này.'
+    : !ok ? 'Đã lưu lên GitHub. Trình duyệt này không cho lưu bản sao.' : '');
+  return true;
+}
+
+async function saveImg(){
+  if(!imgPending) return;
+  const img = imgPending;
+  if(await commitImg(img)){ imgPending = null; if(!document.getElementById('imgMsg').textContent) imgMsg('Đã lưu ảnh ✓'); }
+  imgRefresh();
+}
+
+async function deleteImg(){
+  if(imgPending && !(imgSaved && imgSaved.img)){ imgPending = null; imgRefresh(); return; }
+  if(!confirm('Xoá ảnh thời khóa biểu đã lưu?')) return;
+  imgPending = null;
+  if(await commitImg(null)) imgMsg('Đã xoá ảnh.');
+  imgRefresh();
+}
+
+function openImg(){
+  const src = imgPending || (imgSaved && imgSaved.img);
+  if(!src) return;
+  document.getElementById('imgOverlayImg').src = src;
+  document.getElementById('imgOverlay').hidden = false;
+}
+function closeImg(){ document.getElementById('imgOverlay').hidden = true; }
+document.addEventListener('keydown', e=>{ if(e.key === 'Escape') closeImg(); });
+
+// Lấy ảnh mới nhất từ kho; chỉ áp dụng khi mới hơn bản đang dùng
+async function syncImg(){
+  try{
+    const res = await fetch(IMG_FILE + '?t=' + Date.now(), { cache:'no-store' });
+    if(!res.ok) return;
+    const data = await res.json();
+    if(!(data.updatedAt > imgShownAt)) return;
+    imgSaved = data; imgShownAt = data.updatedAt;
+    try{ localStorage.setItem(IMG_KEY, JSON.stringify(data)); }catch(e){}
+    if(!document.getElementById('imgPanel').hidden) imgRefresh();
+  }catch(e){}
+}
+
+(function loadImg(){
+  try{
+    const data = JSON.parse(localStorage.getItem(IMG_KEY));
+    if(data && data.updatedAt){ imgSaved = data; imgShownAt = data.updatedAt; }
+  }catch(e){}
+})();
+syncImg();
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) syncImg(); });
 </script>
+<div id="imgOverlay" hidden>
+  <button id="imgOverlayClose" onclick="closeImg()">Đóng</button>
+  <img id="imgOverlayImg" alt="Ảnh thời khóa biểu" onclick="closeImg()">
+</div>
 </body>
 </html>
